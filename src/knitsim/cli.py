@@ -57,6 +57,8 @@ def main(argv: list[str] | None = None) -> int:
             sp.add_argument("--no-3d", action="store_true", help="skip the 3D shape and viewer")
             sp.add_argument("--public", action="store_true",
                             help="write only the 3D viewer, without the pattern text inside it (for putting on the web)")
+            sp.add_argument("--all-shapes", action="store_true",
+                            help="build the 3D shape of every size (default: the middle size only, with the measurements of all)")
             sp.add_argument("--iters", type=int, default=1500, help="relaxation iterations (default 1500)")
         if name == "check":
             sp.add_argument("--quiet", action="store_true", help="hide info lines")
@@ -133,7 +135,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         heads = dict(zip(pattern.sizes, vals))
     if a.cmd == "render":
-        ro = render_pattern(pattern, sizes, iters=a.iters, three_d=not a.no_3d, heads_mm=heads, public=a.public)
+        ro = render_pattern(pattern, sizes, iters=a.iters, three_d=not a.no_3d, heads_mm=heads, public=a.public, shapes="all" if a.all_shapes else "one")
         out = Path(a.out) / _slug(pattern.name)          # reports, charts and data in a folder per pattern
         if not a.public:
             out.mkdir(parents=True, exist_ok=True)

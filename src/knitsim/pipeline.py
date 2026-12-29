@@ -12,7 +12,7 @@ from .dsl.ast import Pattern
 from .geometry import build_shape
 from .model import Diagnostic
 from .physical import Dimensions, Physics, dimensions
-from .render.viewer_html import size_payload, viewer_html
+from .render.viewer_html import light_payload, size_payload, viewer_html
 
 
 def slug(s: str) -> str:
@@ -50,20 +50,34 @@ def head_circumference(pattern: Pattern, dims: Dimensions, override_mm: float | 
 
 
 def render_pattern(pattern: Pattern, sizes: list[str] | None = None, iters: int = 1500,
-                   three_d: bool = True, heads_mm: dict[str, float] | None = None, public: bool = False) -> RenderOutput:
+                   three_d: bool = True, heads_mm: dict[str, float] | None = None, public: bool = False,
+                   shapes: str = "one") -> RenderOutput:
+    """`shapes`: "one" builds the 3D shape for the middle size only and gives the other sizes their
+    measurements (the sizes differ too little to see; this keeps the viewer small); "all" builds every size."""
     out = RenderOutput(pattern)
     payloads = []
     for size in sizes or pattern.sizes:
         res = check_size(pattern, size)
         dims = dimensions(pattern, res.graph, Physics(pattern))
         errs = [d for d in res.diagnostics if d.severity == "error"]
-        so = SizeOutput(size, res, dims, errs)
-        if three_d and not errs:
-            head = head_circumference(pattern, dims, (heads_mm or {}).get(size))
-            shape = build_shape(res.graph, dims, head_circ_mm=head, iters=iters)
-            so.payload = size_payload(res.graph, dims, shape, errs, pattern.colours)
+        out.sizes.append(SizeOutput(size, res, dims, errs))
+    good = [so for so in out.sizes if not so.errors]
+    ref = good[len(good) // 2].size if (shapes == "one" and good) else None
+    ref_index = None
+    for so in out.sizes:
+        if three_d and not so.errors:
+            if ref is None or so.size == ref:
+                head = head_circumference(pattern, so.dims, (heads_mm or {}).get(so.size))
+                shape = build_shape(so.result.graph, so.dims, head_circ_mm=head, iters=iters)
+                so.payload = size_payload(so.result.graph, so.dims, shape, so.errors, pattern.colours)
+                if so.size == ref:
+                    ref_index = len(payloads)
+            else:
+                so.payload = light_payload(so.result.graph, so.dims, so.errors)
             payloads.append(so.payload)
-        out.sizes.append(so)
+    for p in payloads:
+        if "shape_of" in p:
+            p["shape_of"] = ref_index
     if payloads:
         out.viewer = viewer_html(pattern, payloads, slug(pattern.name), public=public)
     return out

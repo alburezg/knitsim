@@ -106,11 +106,34 @@ def size_payload(graph: StitchGraph, dims: Dimensions, shape: Shape, errors: lis
     }
 
 
+def light_payload(graph: StitchGraph, dims: Dimensions, errors: list) -> dict:
+    """A size without a 3D shape of its own: measurements only; the viewer shows the shape of `shape_of`."""
+    gsec = {x.name: x for x in graph.sections}
+    n_start: dict[str, int] = {}
+    for c in graph.courses:
+        n_start.setdefault(c.section, len(c.loops))
+    return {
+        "size": graph.size, "shape_of": None, "n_loops": len(graph.loops),
+        "head": None, "stats": None, "courses": [],
+        "errors": [{"line": d.line, "message": d.message} for d in errors],
+        "dims": {
+            "total_length": dims.total_length, "yarn_m": dims.yarn_m, "yarn_g": dims.yarn_g,
+            "sections": [{"name": s.name, "kind": s.kind, "width_start": s.width_start,
+                          "width_end": s.width_end, "length": s.length, "rows": s.rows,
+                          "stretch_w": s.stretch_w, "circular": gsec[s.name].circular if s.name in gsec else True,
+                          "piece": gsec[s.name].piece if s.name in gsec else "",
+                          "n_start": n_start.get(s.name, 0)} for s in dims.sections],
+        },
+    }
+
+
 def viewer_html(pattern, payloads: list[dict], slug: str, footer: str = "", public: bool = False) -> str:
     """`public`: leave the pattern text out (for a viewer put on the web); hover then shows only line numbers."""
     # one kind legend for all sizes; remap each size's local codes
     kinds: list[str] = []
     for p in payloads:
+        if "kinds_local" not in p:
+            continue
         loc = p.pop("kinds_local")
         remap = np.zeros(max(len(loc), 1), np.uint8)
         for code, name in loc.items():

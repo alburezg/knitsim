@@ -91,7 +91,9 @@ function b64(str, Type) {
   for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
   return new Type(buf);
 }
+function shapeOf(i) { const s = DATA.sizes[i]; return s.shape_of != null ? DATA.sizes[s.shape_of] : s; }   // one 3D shape may serve several sizes
 for (const s of DATA.sizes) {
+  if (s.shape_of != null) continue;
   s.P = { relaxed: s.relaxed ? b64(s.relaxed, Float32Array) : null, worn: s.worn ? b64(s.worn, Float32Array) : null, flat: s.flat ? b64(s.flat, Float32Array) : null };
   s.colour = s.colour ? b64(s.colour, Uint8Array) : null;
   s.T = b64(s.tris, Uint32Array);
@@ -103,7 +105,7 @@ for (const s of DATA.sizes) {
 
 // ---------- scene ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, innerWidth <= 760 ? 1.5 : 2));   // a phone: fewer pixels to shade
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -252,7 +254,7 @@ function clear() {
 
 function build() {
   clear();
-  const s = DATA.sizes[state.size];
+  const s = shapeOf(state.size);
   const pose = poseOf(s);
   const P = posed(s, pose);
   const group = new THREE.Group();
@@ -346,7 +348,7 @@ function build() {
 }
 
 function fit() {
-  const s = DATA.sizes[state.size];
+  const s = shapeOf(state.size);
   const P = posed(s, poseOf(s));
   const box = new THREE.Box3(); const v = new THREE.Vector3();
   for (let i = 0; i < P.length; i += 3) { v.set(P[i], P[i+2], -P[i+1]); box.expandByPoint(v); }
@@ -361,7 +363,8 @@ function fit() {
 // ---------- panel ----------
 function fmt(mm) { return (mm / 10).toFixed(1) + " cm"; }
 function updatePanel() {
-  const s = DATA.sizes[state.size];
+  const s = DATA.sizes[state.size], z = shapeOf(state.size);
+  const kz = (z !== s && z.dims.total_length) ? s.dims.total_length / z.dims.total_length : 1;   // this size against the shape's
   $("title").textContent = DATA.pattern;
   $("subtitle").textContent = DATA.subtitle;
   const errs = s.errors;
@@ -370,22 +373,23 @@ function updatePanel() {
     : `<h2>Checks</h2><div class="ok">✔ Stitch counts all add up.</div>`;
   const d = s.dims, fw = state.fw, fh = state.fh, what = (fw !== 1 || fh !== 1);
   let h = "<table>";
+  if (z !== s) h += `<tr><td colspan="2" style="color:#888">3D shape built for size <b>${z.size}</b> (one shape serves all sizes); the measurements below are for <b>${s.size}</b>.</td></tr>`;
   for (const sec of d.sections) {
     const a = sec.width_start * fw, b = sec.width_end * fw;
     const wid = Math.abs(a - b) < 1 ? fmt(a) : `${fmt(a)} → ${fmt(b)}`;
     h += `<tr><td><b>${sec.name}</b> <span style="color:#888">${sec.kind}${sec.circular ? ", round" : ""}</span></td><td class="n">${wid}<br>${fmt(sec.length * fh)} long</td></tr>`;
   }
   h += `<tr><td>Knitted length</td><td class="n">${fmt(d.total_length * fh)}</td></tr>`;
-  const hs = s.stats[poseOf(s) + "_height_mm"] * fh;
-  h += `<tr><td>Height as shaped</td><td class="n">${fmt(hs)}${poseOf(s) === "flat" ? " tall · " + fmt(s.stats.flat_width_mm * fw) + " wide" : ""}</td></tr>`;
-  const fy = (fw * s.stitch_w + fh * s.row_h) / (s.stitch_w + s.row_h);     // yarn per stitch grows with both
+  const hs = z.stats[poseOf(z) + "_height_mm"] * fh * kz;
+  h += `<tr><td>Height as shaped</td><td class="n">${fmt(hs)}${poseOf(z) === "flat" ? " tall · " + fmt(z.stats.flat_width_mm * fw * kz) + " wide" : ""}</td></tr>`;
+  const fy = (fw * z.stitch_w + fh * z.row_h) / (z.stitch_w + z.row_h);     // yarn per stitch grows with both
   h += `<tr><td>Yarn${what ? " (at your gauge)" : ""}</td><td class="n">${(d.yarn_m * fy).toFixed(0)} m${d.yarn_g ? " ≈ " + (d.yarn_g * fy).toFixed(0) + " g" : ""}</td></tr>`;
-  h += `<tr><td>Stitches</td><td class="n">${s.face.length}</td></tr>`;
-  const fit = s.stats[poseOf(s) + "_fit"];
+  h += `<tr><td>Stitches</td><td class="n">${s.n_loops ?? s.face.length}</td></tr>`;
+  const fit = z.stats[poseOf(z) + "_fit"];
   if (fit) h += `<tr><td>Fit of the shape <span style="color:#888">(RMS stitch error)</span></td><td class="n">${(100*fit.course_rms).toFixed(0)} % across · ${(100*fit.wale_rms).toFixed(0)} % up</td></tr>`;
   h += `</table>`;
-  if (s.head) {
-    const hc = s.head.circumference_mm, widest = Math.max(...d.sections.map(x => Math.max(x.width_start, x.width_end)));
+  if (z.head) {
+    const hc = z.head.circumference_mm, widest = Math.max(...d.sections.map(x => Math.max(x.width_start, x.width_end)));
     const ease = (widest * fw / hc - 1) * 100, ease0 = (widest / hc - 1) * 100;
     h += `<div class="foot">Head proxy: ${(hc/10).toFixed(1)} cm around. The hat's widest round is ${fmt(widest * fw)}, ${Math.abs(ease).toFixed(0)} % ${ease < 0 ? "smaller" : "larger"} than the head${what ? ` (the pattern as written: ${Math.abs(ease0).toFixed(0)} %; the worn view keeps the shape fitted to this head and is not rescaled)` : ""}.${ease < -25 ? " That is a tight fit." : ease > 0 ? " It will not grip without ribbing." : ""}</div>`;
   }
@@ -396,12 +400,12 @@ function updatePanel() {
   // only the poses this piece has: "worn" exists for hats, "free" only when it differs from "lying flat"
   let nposes = 0;
   for (const b of document.querySelectorAll("#pose button")) {
-    const has = !!s.P[b.dataset.v];
+    const has = !!z.P[b.dataset.v];
     b.style.display = has ? "" : "none"; nposes += has;
-    b.classList.toggle("on", b.dataset.v === poseOf(s));
+    b.classList.toggle("on", b.dataset.v === poseOf(z));
   }
   $("pose").parentElement.style.display = nposes > 1 ? "" : "none";
-  $("showhead").parentElement.style.display = s.P.worn ? "" : "none";
+  $("showhead").parentElement.style.display = z.P.worn ? "" : "none";
   for (const b of document.querySelectorAll("#mode button")) b.classList.toggle("on", b.dataset.v === state.mode);
   $("legend").style.display = state.mode === "stretch" ? "block" : "none";
   const hi = $("hlinfo");
@@ -531,7 +535,7 @@ $("whatif_reset").onclick = () => {
 };
 
 DATA.sizes.forEach((s, i) => { const o = document.createElement("option"); o.value = i; o.textContent = s.size; $("size").appendChild(o); });
-$("size").onchange = (e) => { state.size = +e.target.value; fillTargets(); build(); fit(); updatePanel(); };
+$("size").onchange = (e) => { const same = shapeOf(+e.target.value) === shapeOf(state.size); state.size = +e.target.value; fillTargets(); if (!same) { build(); fit(); } updatePanel(); };
 for (const b of document.querySelectorAll("#pose button")) b.onclick = () => { state.pose = b.dataset.v; build(); fit(); updatePanel(); };
 if (innerWidth <= 760) document.body.classList.add("folded");
 const toggleFold = () => { document.body.classList.toggle("folded"); $("fold").textContent = document.body.classList.contains("folded") ? "panel" : "close"; };

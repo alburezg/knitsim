@@ -141,7 +141,8 @@ def make_handler(state: _State):
                 if sizes:
                     sizes = [s for s in sizes if s in pattern.sizes] or None
                 iters = int(req.get("iters") or 800)
-                ro = render_pattern(pattern, sizes, iters=iters, three_d=not req.get("no_3d"))
+                ro = render_pattern(pattern, sizes, iters=iters, three_d=not req.get("no_3d"),
+                                    shapes="all" if req.get("all_shapes") else "one")
                 with state.lock:
                     state.last = ro
                 self._json({"ok": True, "pattern": pattern.name, "sizes": pattern.sizes,

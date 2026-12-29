@@ -14,6 +14,14 @@
   header a { color: #8a3b2a; }
   iframe { flex: 1; border: 0; width: 100%; }
   footer { padding: 6px 16px; font-size: 12px; color: #666; background: #fff; border-top: 1px solid #ddd; }
+  #about { display: none; }
+  @media (max-width: 760px) {
+    header { gap: 6px 12px; padding: 8px 12px; font-size: 14px; }
+    header h1 { width: 100%; font-size: 16px; }
+    header select { max-width: 70vw; }
+    footer { display: none; } body.about footer { display: block; }
+    #about { display: inline; }
+  }
 </style>
 </head>
 <body>
@@ -23,6 +31,7 @@
   <span class="credit" id="credit"></span>
   <a id="src" href="#" target="_blank" rel="noopener">the free pattern</a>
   <a id="full" href="#" target="_blank">open full screen</a>
+  <a id="about" href="#">about</a>
 </header>
 <iframe id="view" title="3D view of the knitted piece"></iframe>
 <footer>Each piece is simulated stitch by stitch from the written pattern by
@@ -43,6 +52,7 @@
     history.replaceState(null, "", "#" + p.slug);
   }
   pick.onchange = () => show(pick.value);
+  document.getElementById("about").onclick = (e) => { e.preventDefault(); document.body.classList.toggle("about"); };
   show(location.hash.slice(1));
 </script>
 </body>
