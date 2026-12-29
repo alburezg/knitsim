@@ -408,7 +408,7 @@ function updatePanel() {
     b.classList.toggle("on", b.dataset.v === poseOf(z));
   }
   $("pose").parentElement.style.display = nposes > 1 ? "" : "none";
-  $("showhead").parentElement.style.display = z.P.worn ? "" : "none";
+  $("showhead").parentElement.style.display = (z.P.worn && z.head) ? "" : "none";
   for (const b of document.querySelectorAll("#mode button")) b.classList.toggle("on", b.dataset.v === state.mode);
   $("legend").style.display = state.mode === "stretch" ? "block" : "none";
   const hi = $("hlinfo");

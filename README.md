@@ -6,7 +6,8 @@ Write a knitting pattern in a pattern-like text language, and knitsim
 - works out finished sizes from gauge, needle sizes and stitch patterns, and estimates the yarn needed;
 - draws a chart and a schematic and writes an HTML report with every row written out;
 - builds a **3D preview** you can rotate and zoom: every stitch drawn as a loop of yarn in its colour, the
-  piece lying flat, free, or worn on a head, and a stretch map of where the fabric is pulled.
+  piece lying flat, free, or worn (a hat on a head; a mitten, sock or sweater filled out by a hand, a foot
+  or a body), and a stretch map of where the fabric is pulled.
 
 Edit the pattern, press Render, see what the change does. It handles pieces knit flat or in the round,
 short rows, held stitches, pick-ups, seams, stepped cast-offs, folded brims, gathered or grafted tops and
@@ -157,10 +158,14 @@ pattern.knit -> parser -> interpreter (per size) -> stitch graph -> checker
   out as that tube; a garment in pieces is laid out sewn up, front face up, and the seams pulled shut.
   Poses, shown only where they differ: lying flat (the piece pressed onto a table; the only pose for a
   garment in pieces), free (a tube on its own, no gravity), worn (hats: a head grows into the relaxed
-  piece, pushing the fabric out where it touches).
+  piece, pushing the fabric out where it touches; everything else: the lying-flat piece is inflated by a
+  body built from the knitting itself, each row taken as a cross-section of a tube and filled by a
+  rounded slab whose perimeter is the row's, so a leg, a foot, a hand, a thumb, a body and a sleeve each
+  fill out on their own; rows are split where a sleeve is knitted on, a sideways-knitted sleeve is
+  sectioned across its rows, and ends are rounded at folds and seams but left open at a hem or cuff).
 - **Your gauge** (viewer): widths scale by pattern stitches per cm / your stitches per cm, lengths by the
   same ratio for rows; "tight" and "loose" are ±7 % on both. The stitch counts stay the pattern's, so the
-  3D view is the same knitting at a different scale, and the worn view (fitted to the head) is not rescaled.
+  3D view is the same knitting at a different scale, and the worn view is not rescaled.
   The cast-on advice divides the wanted width by the width of one stitch of that section at your gauge and
   rounds to the common multiple of the pattern's sizes; decreases, panels and charts are not re-planned. The
   downloaded resized pattern scales every size-dependent count by the same ratio and reports what then fails
@@ -210,7 +215,9 @@ out/                (ignored by git) rendered outputs
 - The KnitDB stitch-pattern factors come from machine-knit acrylic swatches measured dry; for hand-knit,
   blocked wool rib they probably exaggerate pull-in. Add a second `gauge:` line for the rib if you know it.
 - The 3D shape is a spring model of stitches, not a yarn simulation: fabric thickness, stockinette curl
-  and drape are not modelled; the head is a simple cylinder-and-dome proxy; the heel of a sock bends less
+  and drape are not modelled; the head is a simple cylinder-and-dome proxy; the worn body is a fixed
+  fullness (half as thick as wide, so a torso comes out rounder than a real one) and a neckband or a
+  shoulder can still show a few stray stitches; the heel of a sock bends less
   than a real one when relaxed. Where one edge of a flat piece grows by an increase every row (a V
   neck), the rows give way sideways instead of the wales leaning, so the opening comes out deeper and
   rounder than knitted (the baby pullover's slit neck renders as a V).

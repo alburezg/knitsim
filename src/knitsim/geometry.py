@@ -569,6 +569,210 @@ def _relax(P, S, iters=1500, fixed_z=None, collide=None, gather=None, gravity=0.
     return P
 
 
+def _edge_loops(graph) -> np.ndarray:
+    """Loops on an open edge of the fabric: cast on, or never worked into (bound off, or left live)."""
+    n = len(graph.loops)
+    kids = np.zeros(n, int)
+    for l in graph.loops:
+        for p in l.parents:
+            kids[p] += 1
+    return np.array([len(l.parents) == 0 or kids[l.id] == 0 for l in graph.loops])
+
+
+def _branch_group(frames: dict, n: int) -> np.ndarray:
+    """0 for the main tube, k for the loops of branch k (a thumb, a finger)."""
+    grp = np.zeros(n, int)
+    for k, b in enumerate(frames.get("branches", []), start=1):
+        grp[b["loops"]] = k
+    return grp
+
+
+def _inflate(F: np.ndarray, S, iters: int, gather=None, fullness: float = 0.5, group=None, course=None,
+             parent_of=None, circular=None, edge=None) -> np.ndarray:
+    """A 'worn' pose for any piece from its lying-flat pose: the two layers are pushed apart by a body
+    inside, whose cross-section at every point is an ellipse as wide as the fabric is there and
+    `fullness` times as thick (capped by the fabric's height at that x, so a sleeve is as thick as a sleeve
+    and a body as a body). A hand, a foot, a torso and an arm all come out this way without a model of
+    each. Own method; the springs then settle the fabric round it."""
+    F0 = F.copy()
+    x, y, z = F0[:, 0], F0[:, 1], F0[:, 2]
+    # which layer a loop is on: the sign of its thickness coordinate, smoothed over its neighbours in the
+    # fabric so that loops lying near the middle (a fold, a pick-up row) go with the layer around them
+    I, J = S[0], S[1]
+    fabric = (S[4] == COURSE) | (S[4] == WALE)
+    Ii, Jj = I[fabric], J[fabric]
+    deg = np.bincount(np.concatenate([Ii, Jj]), minlength=len(F0)).astype(float)
+    deg[deg == 0] = 1
+    ys = y.copy()
+    for _ in range(6):
+        nb = (np.bincount(Ii, ys[Jj], minlength=len(F0)) + np.bincount(Jj, ys[Ii], minlength=len(F0))) / deg
+        ys = 0.5 * (ys + nb)
+    side = np.where(ys >= 0, 1.0, -1.0)
+    # on a fold the smoothed sign is near zero and can differ from the loop's parent's, which would push
+    # the loop through the fabric: there, a loop goes with the wale it hangs from
+    if parent_of is not None:
+        unsure = np.abs(ys) < 0.25 * float(np.median(np.abs(y)))
+        for i in np.where(unsure & (parent_of >= 0))[0]:    # ids are in knitting order: parents first
+            side[i] = side[parent_of[i]]
+    # the separate things on the table (the two mittens of a pair) each get a body of their own:
+    # connected components of the springs (seams included)
+    parent = np.arange(len(F0))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    for i_, j_ in zip(I.tolist(), J.tolist()):
+        ri, rj = find(i_), find(j_)
+        if ri != rj:
+            parent[ri] = rj
+    comp = np.array([find(i) for i in range(len(F0))])
+    if group is not None:                                 # a thumb, a finger: a body of its own
+        comp = comp * (int(group.max()) + 1) + group
+    binx = 8.0                                            # mm
+    gap = 25.0                                            # a gap wider than this splits a row into runs
+    N = len(F0)
+    if course is None:
+        course = np.zeros(N, int)
+    # the fabric's extent through each loop up the table (runs of loops in x-bins, split at gaps) and
+    # across it (runs in z-bins): the length of the tube a row belongs to, and a cap on the thickness,
+    # so that a sleeve is as thick as a sleeve and a body as a body
+    if edge is None:
+        edge = np.zeros(N, bool)
+    seamed = np.zeros(N, bool)
+    seamed[np.concatenate([I[S[4] == SEAM], J[S[4] == SEAM]])] = True
+    free = edge & ~seamed
+
+    def extents(along_, across_):
+        c_ = np.zeros(N); h_ = np.zeros(N); olo = np.zeros(N, bool); ohi = np.zeros(N, bool)
+        bins = np.floor(across_ / binx).astype(int)
+        for key_ in set(zip(comp.tolist(), bins.tolist())):
+            ids_ = np.where((comp == key_[0]) & (bins == key_[1]))[0]
+            order_ = ids_[np.argsort(along_[ids_])]
+            cuts_ = np.where(np.diff(along_[order_]) > gap)[0] + 1
+            for run_ in np.split(order_, cuts_):
+                lo_, hi_ = along_[run_].min(), along_[run_].max()
+                c_[run_] = 0.5 * (lo_ + hi_); h_[run_] = 0.5 * (hi_ - lo_)
+                # an end is open (a hem, a cuff: cast on or bound off, and not sewn) or closed (a fold,
+                # a shoulder seam): an edge row among the last few rows makes it open
+                olo[run_] = free[run_[along_[run_] < lo_ + binx]].mean() > 0.2
+                ohi[run_] = free[run_[along_[run_] > hi_ - binx]].mean() > 0.2
+        return c_, h_, olo, ohi
+    cz, hv, zlo, zhi = extents(z, x)                      # up the table
+    cx, hh, xlo, xhi = extents(x, z)                      # across it
+    # loops of the other layer close by: there the fabric is a tube (or sewn into one) and its edge is a fold
+    cell = {}
+    gx, gz = np.floor(x / 10.0).astype(int), np.floor(z / 10.0).astype(int)
+    for i_, (cx_, cz_, sd) in enumerate(zip(gx.tolist(), gz.tolist(), side.tolist())):
+        cell.setdefault((comp[i_], cx_, cz_), set()).add(sd)
+
+    def other_layer_near(i_):
+        for dx_ in (-1, 0, 1):
+            for dz_ in (-1, 0, 1):
+                if -side[i_] in cell.get((comp[i_], gx[i_] + dx_, gz[i_] + dz_), ()):
+                    return True
+        return False
+    # a course is a cross-section of the piece: the body's section there is a stadium (a rectangle with
+    # round ends) along the course's own direction in the plane of the table, of half-thickness b and a
+    # perimeter equal to the fabric's: half-width a_b = a - (pi/2 - 1) b. The loops beyond the round
+    # ends are free, so the fabric can wrap round the sides without tearing (the push is only through
+    # the thickness, so a body as wide as the fabric would pull the side folds apart). Taking each
+    # course on its own, a leg and a foot, a hand and a thumb, a body and its sleeves each get a body
+    # of their own, whichever way they lie. A row longer than the piece it crosses is knitted sideways
+    # (a sleeve worked on from the shoulder): there the section is taken across the row instead.
+    D = np.zeros((N, 2)); C = np.zeros((N, 2)); a = np.zeros(N); b = np.zeros(N)
+    open_lo = np.zeros(N, bool); open_hi = np.zeros(N, bool)
+    A2 = np.zeros(N); O2 = np.zeros(N); open2_lo = np.zeros(N, bool); open2_hi = np.zeros(N, bool)
+    if circular is None:
+        circular = np.ones(N, bool)
+    XZ = F0[:, [0, 2]]
+    key = comp * (int(course.max()) + 1) + course
+    for k in np.unique(key):
+        ids = np.where(key == k)[0]
+        if len(ids) < 3:
+            continue
+        pts = XZ[ids]
+        mean = pts.mean(axis=0)
+        cov = np.cov((pts - mean).T)
+        w_, v_ = np.linalg.eigh(cov)
+        d = v_[:, -1]
+        horizontal = abs(d[0]) >= abs(d[1])
+        hp, cp = (hv, cz) if horizontal else (hh, cx)     # the piece's extent across this row
+        plo, phi = (zlo, zhi) if horizontal else (xlo, xhi)
+        t = (pts - mean) @ d
+        order = ids[np.argsort(t)]
+        ts = np.sort(t)
+        # a row is split into runs at a gap, and where the piece's extent across it jumps (a sleeve
+        # knitted on to the body in the same row): each run is a tube of its own
+        h1, h2 = hp[order[:-1]], hp[order[1:]]
+        jump = np.abs(h1 - h2) > 0.5 * np.maximum(h1, h2)
+        cuts = np.where((np.diff(ts) > gap) | jump)[0] + 1
+        runs_ = list(zip(np.split(order, cuts), np.split(ts, cuts)))
+        ci = 1 if horizontal else 0                       # the coordinate across the row
+        A2[ids] = hp[ids]; O2[ids] = XZ[ids, ci] - cp[ids]
+        open2_lo[ids] = plo[ids]; open2_hi[ids] = phi[ids]
+        for r_, (run, trun) in enumerate(runs_):
+            lo, hi = trun.min(), trun.max()
+            half = 0.5 * (hi - lo)
+            across = float(np.median(hp[run]))
+            if half <= across:                            # the row is the section
+                D[run] = d
+                C[run] = mean + d * 0.5 * (lo + hi)
+                a[run] = half
+                b[run] = max(fullness * half, 1.0)
+                # the end of a run is rounded where the fabric turns round there (a fold of a tube, a
+                # seam); it is open (the body goes straight out) at a free selvedge or where another
+                # run follows
+                flat_row = not circular[run[0]]
+                open_lo[run] = flat_row and not seamed[run[0]] and not other_layer_near(run[0])
+                open_hi[run] = flat_row and not seamed[run[-1]] and not other_layer_near(run[-1])
+            else:                                         # knitted sideways: the section is across the row
+                dp = np.array([-d[1], d[0]])
+                sg = 1.0 if dp[ci] >= 0 else -1.0
+                off = (XZ[run, ci] - cp[run]) * sg        # so that (XZ - C) . dp is the offset from the centre
+                D[run] = dp
+                C[run] = XZ[run] - dp[None, :] * off[:, None]
+                a[run] = hp[run]
+                b[run] = np.maximum(fullness * hp[run], 1.0)
+    b = np.minimum(b, a / (np.pi / 2))                    # at most a round tube
+    ab = a - (np.pi / 2 - 1) * b
+    b2 = np.minimum(b, A2 / (np.pi / 2))                  # the section across the row: the same thickness,
+    ab2 = A2 - (np.pi / 2 - 1) * b2                       # rounded at a closed end (a shoulder, a toe)
+
+    def collide(Q, t):
+        g = 0.3 + 0.7 * min(1.0, t / 0.6)                # the body grows into the piece
+        off = np.einsum("ij,ij->i", Q[:, [0, 2]] - C, D)
+        dx = np.abs(off)
+        bg, abg = g * b, ab - (1 - g) * b                 # the body at this stage of its growth
+        straight = np.where(off < 0, open_lo, open_hi)   # an open end: the body goes straight out
+        flat_part = (dx <= abg - bg) | (straight & (dx <= a))
+        # the thickness allowed by the section across the row
+        d2 = np.abs(O2)
+        bg2, abg2 = g * b2, ab2 - (1 - g) * b2
+        straight2 = np.where(O2 < 0, open2_lo, open2_hi)
+        e2 = d2 - (abg2 - bg2)
+        cap = np.where((d2 <= abg2 - bg2) | straight2, bg2, np.sqrt(np.maximum(bg2 * bg2 - e2 * e2, 0.0)))
+        push = flat_part & (np.abs(Q[:, 1]) < np.minimum(bg, cap))
+        Q[push, 1] = side[push] * np.minimum(bg, cap)[push]
+        # the round ends: push the loop out of the circle radially, so that a row can slide round the
+        # end instead of tearing where its loops change layer at the fold
+        e = dx - (abg - bg)
+        r = np.sqrt(e * e + Q[:, 1] ** 2)
+        en = ~flat_part & ~straight & (dx < abg) & (r < bg) & (bg > 0) & (cap >= bg)
+        if en.any():
+            sc = bg[en] / np.maximum(r[en], 1e-6)
+            tiny = r[en] < 0.05 * bg[en]
+            ynew = Q[en, 1] * sc
+            ynew[tiny] = side[en][tiny] * bg[en][tiny]
+            enew = e[en] * sc
+            enew[tiny] = 0.0
+            Q[en, 1] = ynew
+            newoff = np.sign(off[en]) * (abg[en] - bg[en] + enew)
+            Q[np.ix_(en, [0, 2])] = C[en] + D[en] * newoff[:, None]
+    return _relax(F0, S, iters=iters, collide=collide, gather=gather, compression=0.3)
+
+
 def relaxation_error(P, S) -> dict:
     """RMS relative edge-length error of the course and wale springs (Gray et al. 2024, Eq. 1)."""
     I, J, R, K, kind, nu = S
@@ -611,6 +815,7 @@ def _stadium(P: np.ndarray, t: float, frames: dict | None = None, mask=None) -> 
             R = _rodrigues(k / kn, math.atan2(kn, float(n0 @ y)))
             c0 = Q[idx].mean(axis=0)
             Q[idx] = (Q[idx] - c0) @ R.T + c0
+        Q[idx, 1] -= Q[idx, 1].mean()                     # the table is y = 0: the two faces at +t and -t
         return Q
     Q = P.copy()
     r = np.hypot(P[:, 0], P[:, 1])
@@ -899,7 +1104,15 @@ def build_shape(graph: StitchGraph, dims: Dimensions, head_circ_mm: float | None
                  "flat_height_mm": float(F[:, 2].max() - F[:, 2].min()),
                  "flat_fit": relaxation_error(F, S), "n_loops": len(graph.loops), "n_springs": int(len(S[2]))}
         flat = np.column_stack([-F[:, 0], F[:, 2], F[:, 1]])
-        return Shape(flat, None, tris, None, stats, flipped, flat)
+        Wn = _inflate(F, S, iters, gather, group=_branch_group(frames, len(graph.loops)),
+                      course=np.array([l.course for l in graph.loops]),
+                      parent_of=np.array([l.parents[0] if l.parents else -1 for l in graph.loops]),
+                      circular=np.array([graph.courses[l.course].circular for l in graph.loops]),
+                      edge=_edge_loops(graph))
+        worn = np.column_stack([-Wn[:, 0], Wn[:, 2], Wn[:, 1]])
+        stats["worn_height_mm"] = float(Wn[:, 2].max() - Wn[:, 2].min())
+        stats["worn_fit"] = relaxation_error(Wn, S)
+        return Shape(flat, worn, tris, None, stats, flipped, flat)
     relaxed = _relax(P.copy(), S, iters=iters, gather=gather)
     relaxed -= np.array([0, 0, relaxed[:, 2].min()])
     stats = {"relaxed_height_mm": float(relaxed[:, 2].max() - relaxed[:, 2].min()),
@@ -958,6 +1171,15 @@ def build_shape(graph: StitchGraph, dims: Dimensions, head_circ_mm: float | None
         worn = _relax(W, S, iters=iters, fixed_z=fixed, collide=collide, gather=gather, gravity=gravity)
         stats["worn_height_mm"] = float(worn[:, 2].max() - worn[:, 2].min())
         stats["worn_fit"] = relaxation_error(worn, S)
+    if worn is None and flat is not None:                # not a hat: a hand, a foot, a body fills the piece
+        Wn = _inflate(F, S, iters, gather, group=_branch_group(frames, len(graph.loops)),
+                      course=np.array([l.course for l in graph.loops]),
+                      parent_of=np.array([l.parents[0] if l.parents else -1 for l in graph.loops]),
+                      circular=np.array([graph.courses[l.course].circular for l in graph.loops]),
+                      edge=_edge_loops(graph))
+        worn = np.column_stack([-Wn[:, 0], Wn[:, 2], Wn[:, 1]])
+        stats["worn_height_mm"] = float(Wn[:, 2].max() - Wn[:, 2].min())
+        stats["worn_fit"] = relaxation_error(Wn, S)
     stats["n_loops"] = len(graph.loops)
     stats["n_springs"] = int(len(S[2]))
     return Shape(relaxed, worn, tris, head, stats, flipped, flat)
