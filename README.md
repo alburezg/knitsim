@@ -162,7 +162,8 @@ pattern.knit -> parser -> interpreter (per size) -> stitch graph -> checker
   body built from the knitting itself, each row taken as a cross-section of a tube and filled by a
   rounded slab whose perimeter is the row's, so a leg, a foot, a hand, a thumb, a body and a sleeve each
   fill out on their own; rows are split where a sleeve is knitted on, a sideways-knitted sleeve is
-  sectioned across its rows, and ends are rounded at folds and seams but left open at a hem or cuff).
+  sectioned across its rows, and ends are rounded at folds and seams but left open at a hem or cuff;
+  the piece is then stood up as worn, open edge down and front facing, a sock hanging from its cuff).
 - **Your gauge** (viewer): widths scale by pattern stitches per cm / your stitches per cm, lengths by the
   same ratio for rows; "tight" and "loose" are ±7 % on both. The stitch counts stay the pattern's, so the
   3D view is the same knitting at a different scale, and the worn view is not rescaled.

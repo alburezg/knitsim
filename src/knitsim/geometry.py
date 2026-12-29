@@ -611,7 +611,7 @@ def _inflate(F: np.ndarray, S, iters: int, gather=None, fullness: float = 0.5, g
     # on a fold the smoothed sign is near zero and can differ from the loop's parent's, which would push
     # the loop through the fabric: there, a loop goes with the wale it hangs from
     if parent_of is not None:
-        unsure = np.abs(ys) < 0.25 * float(np.median(np.abs(y)))
+        unsure = np.abs(ys) < 0.5 * float(np.median(np.abs(y)))
         for i in np.where(unsure & (parent_of >= 0))[0]:    # ids are in knitting order: parents first
             side[i] = side[parent_of[i]]
     # the separate things on the table (the two mittens of a pair) each get a body of their own:
@@ -1109,7 +1109,18 @@ def build_shape(graph: StitchGraph, dims: Dimensions, head_circ_mm: float | None
                       parent_of=np.array([l.parents[0] if l.parents else -1 for l in graph.loops]),
                       circular=np.array([graph.courses[l.course].circular for l in graph.loops]),
                       edge=_edge_loops(graph))
-        worn = np.column_stack([-Wn[:, 0], Wn[:, 2], Wn[:, 1]])
+        # stood up as it is worn: the open edge (a hem, a cuff) at the bottom and the front facing the
+        # viewer, except a sock, which hangs from its cuff with the foot below
+        edge = _edge_loops(graph)
+        seamed = np.zeros(len(graph.loops), bool)
+        seamed[np.concatenate([S[0][S[4] == SEAM], S[1][S[4] == SEAM]])] = True
+        free = edge & ~seamed
+        open_high = free.any() and Wn[free, 2].mean() > Wn[:, 2].mean()
+        sock = any(("heel" in sc.name or "toe" in sc.name) for sc in graph.sections)
+        if open_high != sock:                             # turn it over (a half turn, not a mirror)
+            worn = np.column_stack([Wn[:, 0], -Wn[:, 1], -Wn[:, 2]])
+        else:
+            worn = np.column_stack([-Wn[:, 0], -Wn[:, 1], Wn[:, 2]])
         stats["worn_height_mm"] = float(Wn[:, 2].max() - Wn[:, 2].min())
         stats["worn_fit"] = relaxation_error(Wn, S)
         return Shape(flat, worn, tris, None, stats, flipped, flat)
@@ -1177,7 +1188,18 @@ def build_shape(graph: StitchGraph, dims: Dimensions, head_circ_mm: float | None
                       parent_of=np.array([l.parents[0] if l.parents else -1 for l in graph.loops]),
                       circular=np.array([graph.courses[l.course].circular for l in graph.loops]),
                       edge=_edge_loops(graph))
-        worn = np.column_stack([-Wn[:, 0], Wn[:, 2], Wn[:, 1]])
+        # stood up as it is worn: the open edge (a hem, a cuff) at the bottom and the front facing the
+        # viewer, except a sock, which hangs from its cuff with the foot below
+        edge = _edge_loops(graph)
+        seamed = np.zeros(len(graph.loops), bool)
+        seamed[np.concatenate([S[0][S[4] == SEAM], S[1][S[4] == SEAM]])] = True
+        free = edge & ~seamed
+        open_high = free.any() and Wn[free, 2].mean() > Wn[:, 2].mean()
+        sock = any(("heel" in sc.name or "toe" in sc.name) for sc in graph.sections)
+        if open_high != sock:                             # turn it over (a half turn, not a mirror)
+            worn = np.column_stack([Wn[:, 0], -Wn[:, 1], -Wn[:, 2]])
+        else:
+            worn = np.column_stack([-Wn[:, 0], -Wn[:, 1], Wn[:, 2]])
         stats["worn_height_mm"] = float(Wn[:, 2].max() - Wn[:, 2].min())
         stats["worn_fit"] = relaxation_error(Wn, S)
     stats["n_loops"] = len(graph.loops)
