@@ -1,0 +1,38 @@
+pattern "Two pieces and a band"
+gauge: 20 sts x 28 rows = 10 cm
+colours: A "Main" #884444, B "Contrast" #eeddaa
+
+chart dots:
+  1: A A B A
+  2: B A A A
+
+piece back
+section body: flat, colour A
+  cast on 12
+  row 1: {chart dots row 1} to end
+  row 2: {chart dots row 2} to end
+  repeat rows 1-2 x2 more
+  row: k4, cast off 4, k to end
+  hold first 4 sts as back_left
+  row: p to end
+  bind off
+  take back_left starting ws
+  row: p to end
+  bind off
+
+piece front
+section body: flat, colour A
+  cast on 12
+  repeat row: k to end
+    until rows 8
+  bind off
+
+piece band
+section band:
+  pick up 10 sts along left edge of back.body
+  row: k to end
+  row: p to end
+  bind off
+
+seam left edge of front.body to right edge of back.body
+seam cast on edge of front.body to cast on edge of back.body

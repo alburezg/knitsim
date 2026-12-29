@@ -1,0 +1,11 @@
+pattern "Multi-row until"
+gauge: 20 sts x 20 rows = 10 cm
+colours: A "Lagoon" #2a9d8f, B "Acid" #e9c46a
+
+section stripes: flat, colour A
+  cast on 10
+  row 1: A, k to end
+  row 2: B, p to end
+  repeat rows 1-2 until length 4 cm, ending ws
+  row: work to end
+  bind off

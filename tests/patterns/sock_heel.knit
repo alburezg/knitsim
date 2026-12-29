@@ -1,0 +1,38 @@
+pattern "Tube with a short-row heel"       # a sock leg, a wrap-and-turn heel on half the stitches, a foot
+gauge: 20 sts x 28 rows = 10 cm
+
+section leg: in the round
+  cast on 40
+  round 1: k 20, pm, k 20
+  round 2: k to m, sm, k to end
+  repeat rounds 1-2 x3 more
+section heel:
+  row: k 19, w&t
+  row: p 18, w&t
+  row: k to 1 before wrap, w&t
+  row: p to 1 before wrap, w&t
+  row: k to 1 before wrap, w&t
+  row: p to 1 before wrap, w&t
+  row: k to 1 before wrap, w&t
+  row: p to 1 before wrap, w&t
+  row: k to 1 before wrap, w&t
+  row: p to 1 before wrap, w&t
+  row: k to 1 before wrap, w&t
+  row: p to 1 before wrap, w&t
+  row: k to wrap, w&t
+  row: p to wrap, w&t
+  row: k to wrap, w&t
+  row: p to wrap, w&t
+  row: k to wrap, w&t
+  row: p to wrap, w&t
+  row: k to wrap, w&t
+  row: p to wrap, w&t
+  row: k to wrap, w&t
+  row: p to wrap, w&t
+  row: k to wrap, w&t
+  row: p to wrap, w&t
+section foot:
+  round 1: k to m, sm, k to end
+  round 2: same as round 1
+  repeat rounds 1-2 x5 more
+  bind off

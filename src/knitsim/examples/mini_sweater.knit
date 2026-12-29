@@ -1,0 +1,84 @@
+pattern "Mini sweater"
+gauge: 20 sts x 28 rows = 10 cm
+colours: A "Blue" #3a6ea5, B "Cream" #f1e9d2
+
+piece back
+section body: flat, colour A
+  cast on 40
+  row 1: k to end
+  row 2: p to end
+  repeat rows 1-2 until length 12 cm
+section armholes:
+  cast off 3 sts at beg of next 2 rows
+  row 1: k to end
+  row 2: p to end
+  repeat rows 1-2 until length 7 cm
+section shoulders:
+  cast off 8 sts at beg of next 2 rows
+  hold all sts as back_neck
+
+piece front
+section body: flat, colour A
+  cast on 40
+  row 1: k to end
+  row 2: B, p to end
+  row 3: A, k to end
+  row 4: p to end
+  repeat rows 1-4 until length 12 cm
+section armholes:
+  cast off 3 sts at beg of next 2 rows
+  row 1: k to end
+  row 2: p to end
+  repeat rows 1-2 until length 4 cm
+section neck:
+  row: k11, cast off 12, k to end
+  hold first 11 sts as right_front
+  row: p to end
+  row: cast off 2, k to end
+  row: p to end
+  row: cast off 1, k to end
+  repeat row: work to end
+    until length 3 cm
+  bind off as front_left_shoulder
+  take right_front starting ws
+  row: cast off 2, p to end
+  row: k to end
+  row: cast off 1, p to end
+  repeat row: work to end
+    until length 3 cm
+  bind off as front_right_shoulder
+
+piece sleeve_left
+section sleeve: flat, colour A
+  cast on 24
+  row 1: k to end
+  row 2: p to end
+  repeat rows 1-2 until length 14 cm
+  bind off
+
+piece sleeve_right
+section sleeve: flat, colour A
+  cast on 24
+  row 1: k to end
+  row 2: p to end
+  repeat rows 1-2 until length 14 cm
+  bind off
+
+piece neckband
+section band: flat, colour B
+  pick up 44 sts along right edge of front.neck, held back_neck, left edge of front.neck
+  row: p to end
+  row: k to end
+  bind off
+
+# "hold first 11" holds the stitches the next (WS) row would work first: the strap at the RS-left of the
+# front, named right_front (the wearer's right). The back's first cast-off is at the RS-right of the back,
+# also the wearer's right, so it meets that strap.
+seam first half of cast off edge of back.shoulders to front_right_shoulder
+seam last half of cast off edge of back.shoulders to front_left_shoulder
+seam left edge of back.body to right edge of front.body
+seam right edge of back.body to left edge of front.body
+seam left edge of sleeve_left.sleeve to right edge of sleeve_left.sleeve
+seam left edge of sleeve_right.sleeve to right edge of sleeve_right.sleeve
+seam cast off edge of sleeve_left.sleeve to left edge of back.armholes
+seam cast off edge of sleeve_right.sleeve to right edge of back.armholes

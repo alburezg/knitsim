@@ -1,0 +1,56 @@
+pattern "Over the shoulder"
+# A one-piece pullover: back worked upwards, sleeves cast on and knitted in with the yoke, neck bound off,
+# the two fronts worked downwards from the shoulders, joined again with a centre cast-on, then the front
+# body down to the hem. Side seams written in plain knitting order (the layout orients them itself).
+gauge: 20 sts x 28 rows = 10 cm
+
+piece back
+section hem: flat
+  cast on 12
+  rows 1-6: k to end
+  hold all sts as back_top
+section sleeve_co_right:
+  cast on 6
+  hold all sts as sleeve_right
+section sleeve_co_left:
+  cast on 6
+  hold all sts as sleeve_left
+section yoke:
+  pick up 24 sts along held sleeve_right, held back_top, held sleeve_left
+  rows 1-5: k to end
+  row: k11, cast off 2, k to end
+  sts: 22
+  hold last 11 sts as right_front
+  hold all sts as left_front
+
+piece front_left
+section top:
+  take left_front starting ws
+  rows 1-4: k to end
+section sleeve:
+  row: cast off 6, k to end
+  sts: 5
+  hold all sts as left_top
+
+piece front_right
+section top:
+  take right_front starting ws
+  rows 1-4: k to end
+section sleeve:
+  row: cast off 6, k to end
+  sts: 5
+  hold all sts as right_top
+
+piece front
+section centre:
+  cast on 2
+  hold all sts as centre
+section body:
+  pick up 12 sts along held right_top, held centre, held left_top
+  rows 1-6: k to end
+  bind off
+
+seam cast on edge of back.sleeve_co_right to cast off edge of front_right.sleeve
+seam cast on edge of back.sleeve_co_left to cast off edge of front_left.sleeve
+seam right edge of back.hem to right edge of front.body
+seam left edge of back.hem to left edge of front.body

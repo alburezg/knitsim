@@ -1,0 +1,6 @@
+pattern "Flat swatch"
+gauge: 18 sts x 28 rows = 10 cm
+section swatch: flat
+  cast on 10
+  rows 1-4: k to end
+  bind off

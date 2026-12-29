@@ -1,0 +1,110 @@
+{
+ "_source": "KnitDB (CMU Textiles Lab) swatches.csv; ratios relative to 2_1_004Stockinette, relaxed state",
+ "kinds": {
+  "stockinette": {
+   "swatch": "2_1_004Stockinette",
+   "width": 1.0,
+   "height": 1.0,
+   "stretch_w": 1.7677,
+   "stretch_h": 0.9524,
+   "relaxed_mm": [
+    99,
+    84
+   ],
+   "stretched_mm": [
+    175,
+    80
+   ]
+  },
+  "reverse_stockinette": {
+   "swatch": "2_2_005ReverseStockinette",
+   "width": 1.0101,
+   "height": 0.9286,
+   "stretch_w": 1.81,
+   "stretch_h": 1.1026,
+   "relaxed_mm": [
+    100,
+    78
+   ],
+   "stretched_mm": [
+    181,
+    86
+   ]
+  },
+  "garter": {
+   "swatch": "1_1_001Garter",
+   "width": 1.1212,
+   "height": 0.7619,
+   "stretch_w": 1.4505,
+   "stretch_h": 1.5469,
+   "relaxed_mm": [
+    111,
+    64
+   ],
+   "stretched_mm": [
+    161,
+    99
+   ]
+  },
+  "seed": {
+   "swatch": "2_3_006Seed",
+   "width": 1.202,
+   "height": 1.0119,
+   "stretch_w": 2.0504,
+   "stretch_h": 1.1176,
+   "relaxed_mm": [
+    119,
+    85
+   ],
+   "stretched_mm": [
+    244,
+    95
+   ]
+  },
+  "moss": {
+   "swatch": "3_1_007Moss",
+   "width": 1.0404,
+   "height": 1.2381,
+   "stretch_w": 2.0874,
+   "stretch_h": 0.8654,
+   "relaxed_mm": [
+    103,
+    104
+   ],
+   "stretched_mm": [
+    215,
+    90
+   ]
+  },
+  "rib1x1": {
+   "swatch": "3_3_009k1p1rib",
+   "width": 0.7172,
+   "height": 1.2262,
+   "stretch_w": 2.9577,
+   "stretch_h": 1.0097,
+   "relaxed_mm": [
+    71,
+    103
+   ],
+   "stretched_mm": [
+    210,
+    104
+   ]
+  },
+  "rib2x2": {
+   "swatch": "4_3_012Ribk2p2",
+   "width": 0.6162,
+   "height": 1.131,
+   "stretch_w": 2.9344,
+   "stretch_h": 0.9053,
+   "relaxed_mm": [
+    61,
+    95
+   ],
+   "stretched_mm": [
+    179,
+    86
+   ]
+  }
+ }
+}

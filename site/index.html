@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>knitsim · hand-knitting patterns in 3D</title>
+<style>
+  html, body { height: 100%; margin: 0; font: 15px/1.45 system-ui, "Segoe UI", sans-serif; color: #222; background: #f5f2ec; }
+  body { display: flex; flex-direction: column; }
+  header { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; padding: 10px 16px; border-bottom: 1px solid #ddd; background: #fff; }
+  header h1 { font-size: 17px; margin: 0; }
+  header select { font: inherit; padding: 4px 6px; }
+  header .credit { color: #666; font-size: 13px; }
+  header a { color: #8a3b2a; }
+  iframe { flex: 1; border: 0; width: 100%; }
+  footer { padding: 6px 16px; font-size: 12px; color: #666; background: #fff; border-top: 1px solid #ddd; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Hand-knitting patterns in 3D</h1>
+  <label>Pattern <select id="pick"></select></label>
+  <span class="credit" id="credit"></span>
+  <a id="src" href="#" target="_blank" rel="noopener">the free pattern</a>
+  <a id="full" href="#" target="_blank">open full screen</a>
+</header>
+<iframe id="view" title="3D view of the knitted piece"></iframe>
+<footer>Each piece is simulated stitch by stitch from the written pattern by
+  <a href="https://github.com/alburezg/knitsim">knitsim</a>, a hand-knitting simulator; the views are not photographs.
+  The patterns are the designers' own free patterns, linked above; only the shapes they produce are shown here.
+  In the viewer: drag to turn, wheel to zoom, the Move arrows slide the view; the side panel gives measurements and lets you try your own gauge.</footer>
+<script src="patterns.js"></script>
+<script>
+  const src = document.getElementById("src"), pick = document.getElementById("pick"), view = document.getElementById("view"), credit = document.getElementById("credit"), full = document.getElementById("full");
+  for (const p of PATTERNS) { const o = document.createElement("option"); o.value = p.slug; o.textContent = p.title; pick.appendChild(o); }
+  function show(slug) {
+    const p = PATTERNS.find(x => x.slug === slug) || PATTERNS[0]; if (!p) return;
+    pick.value = p.slug;
+    view.src = "patterns/" + p.slug + ".html";
+    full.href = view.src;
+    credit.textContent = (p.designer ? "pattern by " + p.designer : "") + (p.sizes.length > 1 ? " · " + p.sizes.length + " sizes" : "") + (p.about ? " · " + p.about : "");
+    src.style.display = p.url ? "" : "none"; if (p.url) src.href = p.url;
+    history.replaceState(null, "", "#" + p.slug);
+  }
+  pick.onchange = () => show(pick.value);
+  show(location.hash.slice(1));
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+pattern "Rib gauge test"
+gauge: 20 sts x 28 rounds = 10 cm on main
+gauge: 25 sts x 30 rounds = 10 cm in rib1x1 on main
+needles: main 4 mm, small 3.5 mm
+
+section cuff: in the round, needles small
+  cast on 40
+  rounds 1-10: *k1, p1* to end
+section tube: needles main
+  rounds 1-10: k to end

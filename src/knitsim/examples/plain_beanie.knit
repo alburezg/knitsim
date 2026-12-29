@@ -1,0 +1,30 @@
+pattern "Plain beanie"            # a small example: edit it, then press Render
+sizes: adult
+gauge: 18 sts x 28 rounds = 10 cm
+needles: main 4.5 mm, rib 3.75 mm
+ease: -2 cm
+
+section brim: in the round, needles rib, stitch rib1x1
+  cast on 84
+  repeat round: *k1, p1* to end
+    until length 5 cm
+
+section body: needles main
+  repeat round: k to end
+    until length 15 cm total
+
+section crown:
+  round 1: *k10, k2tog* to end
+  round 2: k to end
+  round 3: *k9, k2tog* to end
+  round 4: k to end
+  round 5: *k8, k2tog* to end
+  round 6: *k7, k2tog* to end
+  round 7: *k6, k2tog* to end
+  round 8: *k5, k2tog* to end
+  round 9: *k4, k2tog* to end
+  round 10: *k3, k2tog* to end
+  round 11: *k2, k2tog* to end
+  round 12: *k1, k2tog* to end
+  round 13: *k2tog* to end
+  bind off: gather

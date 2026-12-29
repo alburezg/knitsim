@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>knitsim — __FILENAME__</title>
+<style>
+  :root { --bg:#f6f2ec; --ink:#2b2724; --accent:#a0452e; --line:#e2dcd2; }
+  html, body { height:100%; margin:0; font:14px/1.4 system-ui, Segoe UI, sans-serif; color:var(--ink); background:var(--bg); }
+  body { display:grid; grid-template-columns: minmax(360px, 34%) 1fr; grid-template-rows: auto 1fr; }
+  header { grid-column:1/3; display:flex; gap:12px; align-items:center; padding:8px 14px; border-bottom:1px solid var(--line); background:#fff; }
+  header h1 { font-size:15px; margin:0 12px 0 0; font-weight:600; }
+  header .file { color:#777; font-size:13px; }
+  button { font:inherit; padding:5px 12px; border:1px solid #c9bfb2; background:#fff; border-radius:6px; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button:disabled { opacity:.5; cursor:default; }
+  select, input[type=number] { font:inherit; padding:4px 6px; border:1px solid #c9bfb2; border-radius:6px; background:#fff; }
+  #left { display:flex; flex-direction:column; min-height:0; border-right:1px solid var(--line); }
+  #src { flex:1; min-height:0; resize:none; border:0; padding:10px 12px; font:13px/1.45 ui-monospace, Consolas, monospace; tab-size:2; background:#fffdf9; color:var(--ink); white-space:pre; overflow:auto; outline:none; }
+  #diag { max-height:38%; overflow:auto; border-top:1px solid var(--line); background:#fff; font-size:13px; }
+  #diag table { border-collapse:collapse; width:100%; }
+  #diag td { padding:3px 8px; border-bottom:1px solid #f0ebe3; vertical-align:top; }
+  #diag td.sev { width:60px; font-weight:600; }
+  .error td.sev { color:#b3261e; } .warning td.sev { color:#9a6b00; } .info td.sev { color:#5a6f8f; }
+  #diag tr.clickable { cursor:pointer; } #diag tr.clickable:hover { background:#faf6ef; }
+  #diag .summary { padding:6px 10px; color:#555; }
+  #right { min-height:0; display:flex; flex-direction:column; }
+  iframe { flex:1; border:0; width:100%; background:#fff; }
+  #status { font-size:13px; color:#666; }
+  .spin { display:inline-block; width:12px; height:12px; border:2px solid #ccc; border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite; vertical-align:-2px; margin-right:6px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  a.rep { color:var(--accent); margin-left:10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>knitsim</h1>
+  <span class="file" id="file">__FILENAME__</span>
+  <button class="primary" id="render" title="Ctrl+Enter">Render</button>
+  <label>Sizes <select id="sizes"><option value="">all</option></select></label>
+  <label>Detail <select id="iters"><option value="300">quick</option><option value="800" selected>normal</option><option value="1500">fine</option></select></label>
+  <button id="save" title="Ctrl+S">Save</button>
+  <button id="download">Download .knit</button>
+  <button id="open">Open file…</button><input type="file" id="openfile" accept=".knit,.txt" style="display:none">
+  <label>Example <select id="examples"><option value="">load…</option></select></label>
+  <a href="/help" target="_blank" style="color:var(--accent)">Help: the pattern language</a>
+  <span id="status"></span>
+  <span id="reports"></span>
+</header>
+<div id="left">
+  <textarea id="src" spellcheck="false"></textarea>
+  <div id="diag"><div class="summary">Press Render (Ctrl+Enter) to check the pattern and build the 3D view.</div></div>
+</div>
+<div id="right">
+  <iframe id="view" title="3D preview"></iframe>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const src = $("src");
+let dirty = false;
+fetch("/source").then(r => r.text()).then(t => { src.value = t; render(); });
+src.addEventListener("input", () => { dirty = true; $("file").textContent = $("file").textContent.replace(/ \*$/, "") + " *"; });
+src.addEventListener("keydown", e => {
+  if (e.key === "Tab") { e.preventDefault(); const s = src.selectionStart; src.setRangeText("  ", s, src.selectionEnd, "end"); }
+});
+document.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); render(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); save(); }
+});
+function goto(line) {
+  const lines = src.value.split("\n"); let pos = 0;
+  for (let i = 0; i < line - 1 && i < lines.length; i++) pos += lines[i].length + 1;
+  src.focus(); src.setSelectionRange(pos, pos + (lines[line - 1] || "").length);
+  const lh = 13 * 1.45; src.scrollTop = Math.max(0, (line - 6) * lh);
+}
+function showDiags(diags, info) {
+  const errs = diags.filter(d => d.severity === "error").length, warns = diags.filter(d => d.severity === "warning").length;
+  let html = `<div class="summary">${info || ""}${errs ? `<b style="color:#b3261e">${errs} error(s)</b>` : "<b style='color:#2e7d32'>No errors</b>"}${warns ? `, ${warns} warning(s)` : ""}</div>`;
+  const rows = diags.filter(d => d.severity !== "info" || diags.length < 60);
+  if (rows.length) {
+    html += "<table>" + rows.map(d => `<tr class="${d.severity}${d.line ? " clickable" : ""}" data-line="${d.line || ""}"><td class="sev">${d.severity}</td><td>${d.line ? "line " + d.line : ""}</td><td>${d.size ? "<i>" + d.size + "</i>: " : ""}${esc(d.message)}</td></tr>`).join("") + "</table>";
+  }
+  $("diag").innerHTML = html;
+  $("diag").querySelectorAll("tr.clickable").forEach(tr => tr.addEventListener("click", () => goto(+tr.dataset.line)));
+}
+function esc(s) { return String(s).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+async function render() {
+  $("render").disabled = true;
+  $("status").innerHTML = '<span class="spin"></span>checking and relaxing…';
+  const t0 = performance.now();
+  try {
+    const sel = $("sizes").value;
+    const r = await fetch("/render", { method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ source: src.value, sizes: sel ? [sel] : null, iters: +$("iters").value }) });
+    const j = await r.json();
+    const secs = ((performance.now() - t0) / 1000).toFixed(1);
+    if (j.ok) {
+      const opts = ['<option value="">all</option>'].concat(j.sizes.map(s => `<option value="${s}"${s === sel ? " selected" : ""}>${s}</option>`));
+      $("sizes").innerHTML = opts.join("");
+      const meas = j.measurements.map(m => `${m.size}: ${m.total_length_cm} cm long, ${m.max_width_cm} cm wide, ~${m.yarn_m} m yarn`).join(" · ");
+      showDiags(j.diagnostics, `<span style="color:#555">${esc(j.pattern)} — ${meas}</span><br>`);
+      $("reports").innerHTML = j.sizes.map(s => `<a class="rep" href="/report?size=${encodeURIComponent(s)}" target="_blank">report ${s}</a>`).join("");
+      if (j.has_viewer) $("view").src = "/viewer?" + Date.now();
+      $("status").textContent = `rendered in ${secs} s` + (j.rendered.length < j.sizes.length ? ` (3D only for: ${j.rendered.join(", ") || "none"})` : "");
+    } else {
+      showDiags(j.diagnostics);
+      $("status").textContent = "could not parse the pattern";
+    }
+  } catch (e) {
+    $("status").textContent = "render failed: " + e;
+  }
+  $("render").disabled = false;
+}
+async function save() {
+  const r = await fetch("/save", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ source: src.value }) });
+  const j = await r.json();
+  if (j.ok) { dirty = false; $("file").textContent = $("file").textContent.replace(/ \*$/, ""); $("status").textContent = "saved to " + j.path; }
+  else { $("status").textContent = j.message; }
+}
+$("render").addEventListener("click", render);
+$("save").addEventListener("click", save);
+$("download").addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([src.value], { type: "text/plain" }));
+  a.download = ($("file").textContent.replace(/ \*$/, "").replace(/[()]/g, "").trim() || "pattern.knit").replace(/\s+/g, "_");
+  if (!a.download.endsWith(".knit")) a.download += ".knit";
+  a.click();
+});
+$("open").addEventListener("click", () => $("openfile").click());
+addEventListener("message", e => {                      // the viewer made a resized pattern
+  if (!e.data || e.data.type !== "knitsim-resized") return;
+  if (!confirm("Load the resized pattern into the editor? (It was also downloaded.)")) return;
+  src.value = e.data.source; dirty = true;
+  $("file").textContent = $("file").textContent.replace(/ \*$/, "") + " *";
+  render();
+});
+$("openfile").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f) return;
+  if (dirty && !confirm("Replace the unsaved text in the editor?")) return;
+  src.value = await f.text(); dirty = false;
+  $("file").textContent = f.name + " (opened here; Save writes only to the file the app was started with: use Download)";
+  render();
+});
+fetch("/examples").then(r => r.json()).then(names => {
+  for (const n of names) { const o = document.createElement("option"); o.value = n; o.textContent = n.replace(/_/g, " "); $("examples").appendChild(o); }
+});
+$("examples").addEventListener("change", async e => {
+  const n = e.target.value; if (!n) return;
+  if (dirty && !confirm("Replace the unsaved text in the editor?")) { e.target.value = ""; return; }
+  src.value = await (await fetch("/example?name=" + encodeURIComponent(n))).text(); dirty = false;
+  $("file").textContent = n + ".knit (example; use Download to keep a copy)";
+  e.target.value = ""; render();
+});
+addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+</script>
+</body>
+</html>

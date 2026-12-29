@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.venv/
+venv/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Rendered outputs (regenerate with `knitsim render`)
+out/
+*.html
+!src/knitsim/viewer/*.html
+# except the public gallery (viewers without the pattern text), built by scripts/build_site.py
+!site/index.html
+!site/patterns/*.html
+
+# Private material: translations of purchased patterns, pattern PDFs and photos stay out of the repo.
+# Put your own patterns in patterns/ locally; only examples/ is published.
+/patterns/
+/photos/
+*.pdf

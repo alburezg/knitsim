@@ -1,0 +1,12 @@
+pattern "Short-row heel"
+gauge: 30 sts x 40 rows = 10 cm
+
+section heel: flat
+  cast on 12
+  row 1: k to last 1, w&t
+  row 2: p to last 1, w&t
+  row 3: k to 1 before wrap, w&t
+  row 4: p to 1 before wrap, w&t
+  row 5: k to end
+  row 6: p to end
+  bind off

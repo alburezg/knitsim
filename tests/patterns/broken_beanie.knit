@@ -1,0 +1,8 @@
+pattern "Broken"
+sizes: youth, adult
+gauge: 18 sts x 28 rounds = 10 cm
+section body: in the round
+  cast on 68 (84)
+  round: *k1, p 15 (19), k1, pm* x3, k1, p 15 (19), k1
+section crown:
+  round 1: *ssk, k to 3 before m, k2tog, sm* x4

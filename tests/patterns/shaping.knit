@@ -1,0 +1,25 @@
+pattern "Shaping test"
+gauge: 20 sts x 28 rows = 10 cm
+needles: main 4 mm
+
+section body: flat
+  cast on 20
+  rows 1-2: k to end
+  row 3: cast off 3, k to end           # 17
+  row 4: cast off 3, p to end           # 14
+  sts: 14
+  cast off 2 sts at beg of next 2 rows  # 10
+  sts: 10
+
+section neck:
+  row: k3, cast off 4, k to end         # 3 + 3
+  sts: 6
+  hold first 3 sts as left
+  sts: 3
+  row: p to end
+  row: k to end
+  bind off
+  take left starting ws
+  row: p to end
+  row: k to end
+  bind off
