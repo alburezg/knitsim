@@ -29,13 +29,15 @@
   #tip code { color:#ffd9a8; font-family:Consolas,monospace; }
   .btn { font:inherit; border:1px solid var(--line); background:#fff; border-radius:7px; padding:4px 10px; cursor:pointer; }
   .foot { color:var(--muted); font-size:11.5px; margin-top:12px; line-height:1.4; }
-  #fold { display:none; }
+  #fold, #grip { display:none; }
   /* on a phone the panel is a sheet at the bottom; tap its title bar to open or close it */
   @media (max-width: 760px) {
     #panel { top:auto; left:0; right:0; bottom:0; width:auto; max-height:52vh; border-radius:12px 12px 0 0;
              padding:8px 14px 12px; font-size:14px; }
     #panel h1 { font-size:16px; padding-right:60px; cursor:pointer; }
     #fold { display:block; position:absolute; top:8px; right:12px; z-index:2; background:var(--accent); color:#fff; border-color:var(--accent); }
+    #grip { display:block; width:44px; height:5px; border-radius:3px; background:#c9c2b8; margin:0 auto 8px; }
+    #panel { touch-action:pan-y; }
     body.folded #panel { max-height:48px; overflow:hidden; }
     .seg button { padding:7px 10px; } .btn { padding:7px 12px; } select, input { font-size:15px; }
     #tip { max-width:88vw; }
@@ -45,6 +47,7 @@
 <body>
 <div id="view"></div>
 <div id="panel">
+  <div id="grip" aria-hidden="true"></div>
   <button class="btn" id="fold" aria-label="open or close the panel">panel</button>
   <h1 id="title"></h1>
   <div class="sub" id="subtitle"></div>
@@ -540,6 +543,16 @@ for (const b of document.querySelectorAll("#pose button")) b.onclick = () => { s
 if (innerWidth <= 760) document.body.classList.add("folded");
 const toggleFold = () => { document.body.classList.toggle("folded"); $("fold").textContent = document.body.classList.contains("folded") ? "panel" : "close"; };
 $("fold").onclick = toggleFold; $("title").onclick = () => { if (innerWidth <= 760) toggleFold(); };
+// swipe the sheet up to open it, down (from its top) to close it
+let touchY = null, touchTop = 0;
+$("panel").addEventListener("touchstart", (e) => { touchY = e.touches[0].clientY; touchTop = $("panel").scrollTop; }, { passive: true });
+$("panel").addEventListener("touchend", (e) => {
+  if (touchY == null || innerWidth > 760) return;
+  const dy = e.changedTouches[0].clientY - touchY; touchY = null;
+  const folded = document.body.classList.contains("folded");
+  if (folded && dy < -30) toggleFold();
+  else if (!folded && dy > 60 && touchTop === 0 && $("panel").scrollTop === 0) toggleFold();
+}, { passive: true });
 for (const b of document.querySelectorAll("#pan button")) b.onclick = () => {
   // slide camera and target together: the zoom and the angle stay as they are
   const [dx, dy] = b.dataset.d.split(",").map(Number);
